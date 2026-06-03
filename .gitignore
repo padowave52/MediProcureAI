@@ -1,0 +1,10 @@
+.venv/
+data/
+models/
+reports/
+notebooks/
+scripts/
+app/
+__pycache__/
+*.pyc
+.DS_Store
