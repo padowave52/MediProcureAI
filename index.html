@@ -372,7 +372,7 @@
 
     .calc-row {
       display: grid;
-      grid-template-columns: 1.35fr 1.15fr 1.15fr auto;
+      grid-template-columns: 1.25fr 0.6fr 0.95fr 0.95fr auto;
       gap: 10px;
     }
 
@@ -861,6 +861,8 @@
           <option value="산소포화도">산소포화도계/센서</option>
         </select>
 
+        <input id="calcQty" type="number" min="1" value="1" placeholder="수량" />
+
         <select id="calcRegion">
           <option value="전국">전국</option>
           <option value="서울">서울</option>
@@ -1043,6 +1045,7 @@
         key: "초음파",
         name: "초음파진단/초음파장비",
         icon: "🩻",
+        unit: "1식",
         bids: 219,
         awards: 38,
         rate: 17.4,
@@ -1058,6 +1061,7 @@
         key: "멸균",
         name: "멸균/소독 장비",
         icon: "🧴",
+        unit: "1대",
         bids: 82,
         awards: 16,
         rate: 19.5,
@@ -1073,6 +1077,7 @@
         key: "AED",
         name: "자동제세동기/AED",
         icon: "⚡",
+        unit: "1대",
         bids: 60,
         awards: 20,
         rate: 33.3,
@@ -1088,6 +1093,7 @@
         key: "구급",
         name: "구급/응급 장비",
         icon: "🚑",
+        unit: "1세트",
         bids: 58,
         awards: 36,
         rate: 62.1,
@@ -1103,6 +1109,7 @@
         key: "마스크",
         name: "마스크",
         icon: "😷",
+        unit: "1박스",
         bids: 57,
         awards: 11,
         rate: 19.3,
@@ -1118,6 +1125,7 @@
         key: "환자감시장치",
         name: "환자감시장치",
         icon: "📟",
+        unit: "1SET",
         bids: 50,
         awards: 5,
         rate: 10.0,
@@ -1133,6 +1141,7 @@
         key: "장갑",
         name: "의료용 장갑",
         icon: "🧤",
+        unit: "1박스",
         bids: 54,
         awards: 22,
         rate: 40.7,
@@ -1148,6 +1157,7 @@
         key: "심전",
         name: "심전계/심전도 장비",
         icon: "💗",
+        unit: "1대",
         bids: 27,
         awards: 9,
         rate: 33.3,
@@ -1163,6 +1173,7 @@
         key: "혈압계",
         name: "혈압계",
         icon: "🩺",
+        unit: "1대",
         bids: 19,
         awards: 10,
         rate: 52.6,
@@ -1178,6 +1189,7 @@
         key: "산소포화도",
         name: "산소포화도계/센서",
         icon: "🫁",
+        unit: "1대",
         bids: 8,
         awards: 1,
         rate: 12.5,
@@ -1210,6 +1222,23 @@
       "#f9dec8",
       "#d9f1ef"
     ];
+
+    const regionFactor = {
+      "전국": 1.00,
+      "서울": 1.04,
+      "부산": 1.02,
+      "강원": 0.98,
+      "경기": 1.03,
+      "경남": 0.99
+    };
+
+    const institutionFactor = {
+      "전체 기관": 1.00,
+      "병원/의료원": 1.05,
+      "소방/응급기관": 0.97,
+      "보건기관": 0.95,
+      "대학/연구기관": 1.02
+    };
 
     let currentSelectedKey = "초음파";
 
@@ -1267,6 +1296,7 @@
       document.getElementById("reportList").innerHTML = `
         <li>입찰공고 수: ${item.bids}건</li>
         <li>낙찰정보 매칭: ${item.awards}건</li>
+        <li>기준 단위: ${item.unit || "1건"}</li>
         <li>평균 낙찰금액: ${formatWon(item.avg)}</li>
         <li>추천 활용: ${item.reportUse}</li>
       `;
@@ -1301,24 +1331,38 @@
 
     function estimatePrice() {
       const itemQuery = document.getElementById("calcItem").value;
+      const qty = Math.max(1, Number(document.getElementById("calcQty").value || 1));
       const region = document.getElementById("calcRegion").value;
       const inst = document.getElementById("calcInst").value;
       const item = findItem(itemQuery);
 
       if (!item) return;
 
-      const low = item.avg * 0.88;
-      const high = item.avg * 1.12;
-      const caution = item.avg * 1.2;
+      const rFactor = regionFactor[region] || 1.00;
+      const iFactor = institutionFactor[inst] || 1.00;
+
+      const baseUnitPrice = item.avg;
+      const adjustedUnitPrice = baseUnitPrice * rFactor * iFactor;
+      const totalPrice = adjustedUnitPrice * qty;
+
+      const low = totalPrice * 0.88;
+      const high = totalPrice * 1.12;
+      const caution = totalPrice * 1.2;
 
       document.getElementById("priceResult").innerHTML = `
         <strong>${item.icon} ${item.name} 예상가격 분석</strong><br>
-        선택 지역: <strong>${region}</strong> · 선택 기관유형: <strong>${inst}</strong><br>
-        낙찰정보 매칭 건수: <strong>${item.awards}건</strong><br>
-        참고 평균 낙찰금액: <strong>${formatWon(item.avg)}</strong><br>
+        기준 단위: <strong>${item.unit || "1건"}</strong><br>
+        입력 수량: <strong>${qty.toLocaleString()}</strong><br>
+        선택 지역: <strong>${region}</strong> <span style="color:#6b7280;">(지역 보정 × ${rFactor.toFixed(2)})</span><br>
+        선택 기관유형: <strong>${inst}</strong> <span style="color:#6b7280;">(기관 보정 × ${iFactor.toFixed(2)})</span><br>
+        낙찰정보 매칭 건수: <strong>${item.awards}건</strong><br><br>
+        참고 평균 단가: <strong>${formatWon(baseUnitPrice)}</strong><br>
+        보정 후 예상 단가: <strong>${formatWon(adjustedUnitPrice)}</strong><br>
+        예상 총 조달가격: <strong>${formatWon(totalPrice)}</strong><br>
         예상 적정가격 범위: <strong>${formatWon(low)} ~ ${formatWon(high)}</strong><br>
         주의가격 기준: <strong>${formatWon(caution)} 이상</strong><br><br>
-        현재 버전은 품목 평균 기반 MVP이며, 향후 수량·기관유형·지역·낙찰률을 반영한 예측형 모델로 확장 가능합니다.
+        현재 버전은 품목 평균 낙찰금액에 수량·지역·기관유형 보정계수를 적용한 MVP입니다.
+        향후 실제 수량, 규격, 계약방법, 계약금액, 공급업체 이력을 반영한 예측형 AI 모델로 확장 가능합니다.
       `;
     }
 
